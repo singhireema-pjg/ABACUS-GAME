@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abacus Adventure: Learn & Play!</title>
+    <!-- Load Tailwind CSS for responsive layout & utilities -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Fonts for playful, super-legible child-friendly typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Load Tone.js for procedural Web Audio sound effects (no external audio URLs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Load Canvas Confetti for celebratory bursts -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        /* Custom Game Theme & Tactile Wooden Abacus Styling */
+        :root {
+            --wood-dark: #5c3a21;
+            --wood-mid: #8b5a2b;
+            --wood-light: #c18c5d;
+            --beam-color: #3d2412;
+            --bead-heaven: #ff6b6b;
+            --bead-heaven-shadow: #c92a2a;
+            --bead-earth: #ffd43b;
+            --bead-earth-shadow: #f08c00;
+            --bg-sky: #e0f2fe;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at top, #bae6fd 0%, #e0f2fe 50%, #fef9c3 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* 3D Tactile Game Buttons */
+        .btn-game {
+            transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2), 0 10px 15px rgba(0, 0, 0, 0.1);
+        }
+        .btn-game:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: brightness(1.05);
+        }
+        .btn-game:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2), 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .btn-game:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Wooden Soroban Abacus Frame */
+        .abacus-frame {
+            background: linear-gradient(145deg, #9c6635, #6e441e);
+            border: 10px solid #4a2c11;
+            border-radius: 24px;
+            box-shadow: 
+                inset 0 4px 10px rgba(255,255,255,0.25),
+                inset 0 -6px 12px rgba(0,0,0,0.5),
+                0 16px 32px rgba(74, 44, 17, 0.35);
+            position: relative;
+        }
+
+        .abacus-inner {
+            background: linear-gradient(180deg, #fdf6e3 0%, #f5ebd1 100%);
+            border-radius: 14px;
+            box-shadow: inset 0 6px 14px rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Vertical Bamboo/Metal Rods */
+        .abacus-rod {
+            width: 10px;
+            background: linear-gradient(90deg, #9ca3af 0%, #f3f4f6 40%, #6b7280 100%);
+            box-shadow: 2px 0 5px rgba(0,0,0,0.25);
+            border-radius: 4px;
+        }
+
+        /* Horizontal Reckoning Beam */
+        .reckoning-beam {
+            height: 18px;
+            background: linear-gradient(180deg, #5c3a21 0%, #3b2210 100%);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4), inset 0 2px 2px rgba(255,255,255,0.2);
+            z-index: 20;
+        }
+
+        /* Abacus Beads (Biconical / Rounded Tactile Pill Shape) */
+        .bead {
+            width: 74px;
+            height: 34px;
+            border-radius: 50% / 45%;
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: top 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s, box-shadow 0.2s;
+            z-index: 15;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.92);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+        }
+
+        .bead-interactive {
+            cursor: pointer;
+        }
+        .bead-interactive:hover {
+            filter: brightness(1.08);
+            transform: translateX(-50%) scale(1.04);
+        }
+
+        /* Heaven Bead (Value 5 or 50) */
+        .bead-heaven {
+            background: radial-gradient(circle at 35% 30%, #ff8787 0%, #fa5252 55%, #c92a2a 100%);
+            box-shadow: 
+                0 5px 0 #a61e1e,
+                0 8px 10px rgba(0,0,0,0.3),
+                inset 0 3px 5px rgba(255,255,255,0.5);
+        }
+
+        /* Earth Bead (Value 1 or 10) */
+        .bead-earth {
+            background: radial-gradient(circle at 35% 30%, #ffe066 0%, #fcc419 55%, #e67700 100%);
+            box-shadow: 
+                0 5px 0 #b85d00,
+                0 8px 10px rgba(0,0,0,0.28),
+                inset 0 3px 5px rgba(255,255,255,0.6);
+            color: #5c3a21;
+            text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+        }
+
+        /* Active Glow when Bead is touching the Reckoning Beam */
+        .bead-active {
+            ring: 3px solid #ffffff;
+            box-shadow: 
+                0 0 15px rgba(255, 212, 59, 0.9),
+                0 5px 0 rgba(0,0,0,0.35),
+                inset 0 3px 6px rgba(255,255,255,0.7);
+        }
+
+        /* Pulse highlight for guided tutorial */
+        @keyframes pulseRing {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.8); }
+            70% { box-shadow: 0 0 0 14px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+        .tutorial-highlight {
+            animation: pulseRing 1.5s infinite;
+            outline: 4px solid #3b82f6;
+            outline-offset: 2px;
+        }
+
+        /* Floating Animations */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        /* Mobile bead sizing adjustment */
+        @media (max-width: 480px) {
+            .bead {
+                width: 62px;
+                height: 30px;
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-6">
+
+    <!-- TOP HEADER BAR -->
+    <header class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-3xl shadow-md border-2 border-sky-200 mb-4">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-2xl shadow-inner font-display font-bold">
+                🧮
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-sky-900 leading-tight">Abacus Adventure</h1>
+                <p class="text-xs sm:text-sm text-sky-600 font-semibold">Learn Beads & Count up to 99!</p>
+            </div>
+        </div>
+
+        <!-- Mode Switcher & Sound Toggle -->
+        <div class="flex items-center gap-2">
+            <button id="btn-nav-learn" onclick="switchPhase('learn')" class="btn-game px-3 sm:px-4 py-2 rounded-2xl font-display font-bold text-sm sm:text-base bg-sky-500 text-white">
+                1. Learn
+            </button>
+            <button id="btn-nav-quiz" onclick="switchPhase('quiz')" class="btn-game px-3 sm:px-4 py-2 rounded-2xl font-display font-bold text-sm sm:text-base bg-emerald-500 text-white">
+                2. Quiz (10)
+            </button>
+            <button id="btn-sound" onclick="toggleSound()" title="Toggle Sound" class="btn-game w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-lg border border-amber-300">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN GAME CONTAINER -->
+    <main class="w-full max-w-4xl flex-1 flex flex-col items-center justify-center">
+
+        <!-- ========================================================= -->
+        <!-- PHASE 1: INTERACTIVE LEARNING MODE                        -->
+        <!-- ========================================================= -->
+        <section id="phase-learn" class="w-full flex flex-col lg:flex-row items-center justify-center gap-6 animate-pop">
+            
+            <!-- Left/Top: Interactive Abacus Board -->
+            <div class="w-full max-w-md flex flex-col items-center">
+                <!-- Live Value Readout Banner -->
+                <div class="w-full bg-white rounded-3xl p-3 mb-3 shadow-md border-2 border-amber-200 flex items-center justify-between px-5">
+                    <div>
+                        <span class="text-xs uppercase tracking-wider font-extrabold text-slate-400 block">Current Value</span>
+                        <div class="flex items-baseline gap-2">
+                            <span id="learn-total-display" class="font-display text-4xl font-bold text-indigo-600">0</span>
+                            <span id="learn-breakdown-display" class="text-sm font-bold text-slate-500">(0 Tens + 0 Ones)</span>
+                        </div>
+                    </div>
+                    <button onclick="resetAbacus('learn')" class="btn-game px-3 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 font-display font-bold text-sm rounded-xl border border-rose-300">
+                        Clear ↺
+                    </button>
+                </div>
+
+                <!-- Wooden Abacus Container (Injected via JS) -->
+                <div id="learn-abacus-mount" class="w-full"></div>
+
+                <p class="mt-3 text-center text-xs sm:text-sm font-bold text-sky-800 bg-white/70 px-4 py-1.5 rounded-full">
+                    👆 Tap any bead to slide it toward the middle bar!
+                </p>
+            </div>
+
+            <!-- Right/Bottom: Guided Interactive Story Lesson Card -->
+            <div class="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-xl border-4 border-sky-200 flex flex-col justify-between">
+                <div>
+                    <!-- Lesson Progress Dots -->
+                    <div class="flex items-center justify-between mb-3">
+                        <span id="lesson-badge" class="px-3 py-1 rounded-full bg-sky-100 text-sky-700 font-display font-bold text-xs sm:text-sm">
+                            Step 1 of 6
+                        </span>
+                        <div id="lesson-dots" class="flex gap-1.5"></div>
+                    </div>
+
+                    <!-- Lesson Title & Mascot -->
+                    <div class="flex items-start gap-3 mb-3">
+                        <div id="lesson-mascot" class="text-4xl animate-float">🦉</div>
+                        <h2 id="lesson-title" class="font-display text-xl sm:text-2xl font-bold text-slate-800 leading-snug">
+                            Meet the Magic Abacus!
+                        </h2>
+                    </div>
+
+                    <!-- Lesson Explanation Box -->
+                    <div id="lesson-body" class="bg-sky-50/80 rounded-2xl p-4 text-slate-700 text-sm sm:text-base leading-relaxed font-semibold border border-sky-100 mb-4">
+                        <!-- Dynamic lesson text -->
+                    </div>
+
+                    <!-- Interactive Mini-Challenge Box inside Lesson -->
+                    <div id="lesson-task-box" class="bg-amber-50 rounded-2xl p-3.5 border-2 border-amber-200 mb-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-700">🎯 Try It Now:</span>
+                            <span id="lesson-task-status" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900">Waiting...</span>
+                        </div>
+                        <p id="lesson-task-text" class="font-display font-bold text-amber-950 text-base mt-1">
+                            Tap the bottom yellow bead on the right rod to make 1!
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Lesson Navigation Buttons -->
+                <div class="flex items-center justify-between gap-3 pt-2">
+                    <button id="btn-lesson-prev" onclick="prevLesson()" class="btn-game px-4 py-3 rounded-2xl bg-slate-200 text-slate-700 font-display font-bold text-sm sm:text-base">
+                        ← Back
+                    </button>
+                    <button id="btn-lesson-next" onclick="nextLesson()" class="btn-game flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-display font-bold text-base sm:text-lg">
+                        Next Lesson →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PHASE 2: 10-QUESTION ASSESSMENT QUIZ MODE                 -->
+        <!-- ========================================================= -->
+        <section id="phase-quiz" class="hidden w-full flex flex-col lg:flex-row items-center justify-center gap-6 animate-pop">
+            
+            <!-- Left: Read-Only Abacus Displaying the Mystery Number -->
+            <div class="w-full max-w-md flex flex-col items-center">
+                <!-- Question Progress Header -->
+                <div class="w-full bg-white rounded-3xl p-3 mb-3 shadow-md border-2 border-emerald-200">
+                    <div class="flex items-center justify-between mb-1.5 px-1">
+                        <span id="quiz-progress-text" class="font-display font-bold text-emerald-800 text-base sm:text-lg">
+                            Question 1 of 10
+                        </span>
+                        <span id="quiz-score-pill" class="px-3 py-0.5 rounded-full bg-amber-100 text-amber-800 font-display font-bold text-sm border border-amber-300">
+                            ⭐ Rewards: 0
+                        </span>
+                    </div>
+                    <!-- Progress Bar -->
+                    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200">
+                        <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-500" style="width: 10%;"></div>
+                    </div>
+                </div>
+
+                <!-- Quiz Abacus Mount -->
+                <div id="quiz-abacus-mount" class="w-full"></div>
+
+                <p class="mt-3 text-center text-xs sm:text-sm font-bold text-emerald-900 bg-white/80 px-4 py-1.5 rounded-full shadow-sm">
+                    👀 Count the beads touching the middle wooden bar!
+                </p>
+            </div>
+
+            <!-- Right: Answer Input, Keypad & Immediate Feedback / Correction -->
+            <div class="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-xl border-4 border-emerald-200 flex flex-col justify-between">
+                
+                <!-- Question Prompt -->
+                <div>
+                    <div class="flex items-center gap-3 mb-3">
+                        <span class="text-3xl">🕵️</span>
+                        <div>
+                            <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-800">
+                                What number is shown?
+                            </h2>
+                            <p class="text-xs sm:text-sm font-semibold text-slate-500">
+                                Add the Tens rod (left) and Ones rod (right).
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Number Input Box -->
+                    <div class="my-4">
+                        <div class="relative flex items-center justify-center">
+                            <input 
+                                type="number" 
+                                id="quiz-answer-input" 
+                                min="0" 
+                                max="99" 
+                                placeholder="?" 
+                                readonly
+                                class="w-36 h-20 text-center font-display text-5xl font-bold text-indigo-700 bg-indigo-50/70 border-4 border-indigo-300 rounded-3xl focus:outline-none focus:border-indigo-500 shadow-inner"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- Kid-Friendly On-Screen Number Pad (0-9 + Clear) -->
+                    <div id="quiz-keypad" class="grid grid-cols-5 gap-2 mb-4">
+                        <button onclick="appendDigit(1)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">1</button>
+                        <button onclick="appendDigit(2)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">2</button>
+                        <button onclick="appendDigit(3)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">3</button>
+                        <button onclick="appendDigit(4)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">4</button>
+                        <button onclick="appendDigit(5)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">5</button>
+                        <button onclick="appendDigit(6)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">6</button>
+                        <button onclick="appendDigit(7)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">7</button>
+                        <button onclick="appendDigit(8)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">8</button>
+                        <button onclick="appendDigit(9)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">9</button>
+                        <button onclick="appendDigit(0)" class="btn-game py-2.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-display font-bold text-xl rounded-2xl border border-slate-300">0</button>
+                    </div>
+
+                    <div id="quiz-action-buttons" class="flex gap-2">
+                        <button onclick="clearDigit()" class="btn-game px-4 py-3.5 rounded-2xl bg-amber-100 text-amber-800 font-display font-bold text-base border border-amber-300">
+                            ⌫ Clear
+                        </button>
+                        <button id="btn-submit-answer" onclick="submitQuizAnswer()" class="btn-game flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-lg">
+                            Check Answer ✓
+                        </button>
+                    </div>
+                </div>
+
+                <!-- FEEDBACK & STEP-BY-STEP EXPLANATION PANEL (Shown after answering) -->
+                <div id="quiz-feedback-panel" class="hidden mt-2 rounded-2xl p-4 border-2 animate-pop">
+                    <div class="flex items-center gap-3 mb-2">
+                        <span id="feedback-emoji" class="text-4xl">🏆</span>
+                        <div>
+                            <h3 id="feedback-heading" class="font-display text-xl font-bold">Awesome Job!</h3>
+                            <p id="feedback-reward-line" class="text-xs font-extrabold uppercase tracking-wide"></p>
+                        </div>
+                    </div>
+                    <!-- Detailed Step-by-Step Abacus Bead Breakdown -->
+                    <div id="feedback-explanation" class="text-sm font-semibold leading-relaxed bg-white/80 p-3 rounded-xl border border-black/10 mb-3">
+                    </div>
+                    <button id="btn-next-question" onclick="nextQuizQuestion()" class="btn-game w-full py-3 rounded-2xl bg-indigo-600 text-white font-display font-bold text-lg">
+                        Next Question →
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PHASE 3: FINAL RESULT REPORT & CLICKABLE REWARDS GALLERY  -->
+        <!-- ========================================================= -->
+        <section id="phase-report" class="hidden w-full max-w-3xl bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-amber-300 animate-pop">
+            
+            <!-- Top Celebration Banner -->
+            <div class="text-center mb-6">
+                <div id="report-trophy" class="text-6xl mb-2 animate-float">👑</div>
+                <h2 class="font-display text-3xl sm:text-4xl font-bold text-indigo-900">
+                    Adventure Complete!
+                </h2>
+                <p id="report-subtitle" class="text-slate-600 font-bold text-base sm:text-lg mt-1">
+                    Look at all the awesome rewards you unlocked!
+                </p>
+
+                <!-- Score Summary Pills -->
+                <div class="flex flex-wrap justify-center gap-3 mt-4">
+                    <div class="px-5 py-2.5 rounded-2xl bg-emerald-100 border-2 border-emerald-300 text-emerald-900 font-display font-bold text-lg">
+                        ✅ Score: <span id="report-score">0</span> / 10
+                    </div>
+                    <div class="px-5 py-2.5 rounded-2xl bg-amber-100 border-2 border-amber-300 text-amber-900 font-display font-bold text-lg">
+                        🎁 Rewards Earned: <span id="report-reward-count">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Clickable Rewards Treasure Chest -->
+            <div class="bg-gradient-to-b from-amber-50 to-orange-50 rounded-3xl p-5 border-2 border-amber-200 mb-6">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-display text-xl font-bold text-amber-900">
+                        ✨ Your Clickable Reward Stickers
+                    </h3>
+                    <span class="text-xs font-bold text-amber-700 bg-amber-200/70 px-3 py-1 rounded-full">
+                        Tap any reward to celebrate!
+                    </span>
+                </div>
+
+                <!-- Grid of 10 Question Slots / Clickable Reward Badges -->
+                <div id="rewards-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <!-- Interactive Reward Inspector Banner (Updates when a reward is clicked) -->
+                <div id="reward-inspector" class="mt-4 bg-white rounded-2xl p-4 border-2 border-amber-300 flex items-center gap-4 shadow-sm">
+                    <div id="inspector-icon" class="text-4xl sm:text-5xl">🎁</div>
+                    <div>
+                        <h4 id="inspector-title" class="font-display font-bold text-lg text-indigo-900">
+                            Tap a Reward Card Above!
+                        </h4>
+                        <p id="inspector-desc" class="text-sm font-semibold text-slate-600">
+                            Click on any badge you earned to hear its magic sound, see confetti, and inspect the question you solved!
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Question-by-Question Review Accordion / List -->
+            <div class="mb-6">
+                <h3 class="font-display text-lg font-bold text-slate-800 mb-2">
+                    📋 Question-by-Question Report
+                </h3>
+                <div id="report-history-list" class="max-h-56 overflow-y-auto space-y-2 pr-1">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Replay & Practice Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button onclick="switchPhase('learn')" class="btn-game px-6 py-3.5 rounded-2xl bg-sky-500 text-white font-display font-bold text-lg">
+                    📚 Review Lessons
+                </button>
+                <button onclick="startNewQuiz()" class="btn-game px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-lg">
+                    🔄 Play New 10-Question Quiz
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="mt-4 text-center text-xs font-bold text-sky-800/70">
+        Soroban Abacus Explorer • Numbers 0 to 99 • Built for Young Mathematicians
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- JAVASCRIPT GAME ENGINE                                    -->
+    <!-- ========================================================= -->
+    <script>
+        /**
+         * SOUND ENGINE (Tone.js Procedural Web Audio - Zero External Files)
+         */
+        let soundEnabled = true;
+        let synth = null;
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.3 }
+                }).toDestination();
+                synth.volume.value = -6;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                initAudio();
+                if (!synth) return;
+
+                const now = Tone.now();
+                if (type === 'bead') {
+                    // Crisp wooden click-clack tone
+                    synth.triggerAttackRelease('G5', '32n', now);
+                } else if (type === 'tap') {
+                    synth.triggerAttackRelease('C5', '32n', now);
+                } else if (type === 'correct') {
+                    // Cheerful ascending major arpeggio
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.08);
+                    synth.triggerAttackRelease('G5', '16n', now + 0.16);
+                    synth.triggerAttackRelease('C6', '8n', now + 0.24);
+                } else if (type === 'wrong') {
+                    // Gentle descending boop
+                    synth.triggerAttackRelease('E4', '8n', now);
+                    synth.triggerAttackRelease('C4', '4n', now + 0.15);
+                } else if (type === 'reward') {
+                    // Magical sparkle chime
+                    synth.triggerAttackRelease(['E5', 'G5', 'B5', 'E6'], '8n', now);
+                }
+            } catch (e) {
+                // Ignore audio errors if blocked before interaction
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('btn-sound');
+            btn.textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) playSound('tap');
+        }
+
+        /**
+         * ABACUS CORE MODEL & SVG/DOM RENDERER
+         * Represents a 2-rod Soroban Abacus (Tens Rod on Left, Ones Rod on Right -> Values 0 to 99)
+         * Each rod has:
+         *  - heaven: boolean (true = pushed DOWN touching beam; false = pushed UP away from beam)
+         *  - earth: integer 0..4 (number of lower beads pushed UP touching beam)
+         */
+        const abacusStates = {
+            learn: { tensHeaven: false, tensEarth: 0, onesHeaven: false, onesEarth: 0 },
+            quiz:  { tensHeaven: false, tensEarth: 0, onesHeaven: false, onesEarth: 0 }
+        };
+
+        // Geometry constants (in pixels) for smooth bead positioning inside the abacus inner box
+        const GEOM = {
+            height: 290,
+            beamTop: 94,
+            beamHeight: 18,
+            // Heaven bead positions:
+            heavenInactiveTop: 14,
+            heavenActiveTop: 56,
+            // Earth bead positions (4 beads indexed 0..3 from top to bottom):
+            // When pushed UP (active), they stack directly beneath the beam (beamTop + beamHeight = 112)
+            // When pushed DOWN (inactive), they rest at the bottom of the frame
+            earthSpacing: 36,
+            earthActiveStart: 116,
+            earthInactiveStart: 144
+        };
+
+        /**
+         * Calculates the numeric value (0-99) of an abacus state
+         */
+        function getAbacusValue(state) {
+            const tensDigit = (state.tensHeaven ? 5 : 0) + state.tensEarth;
+            const onesDigit = (state.onesHeaven ? 5 : 0) + state.onesEarth;
+            return tensDigit * 10 + onesDigit;
+        }
+
+        /**
+         * Sets an abacus state to represent a specific integer (0 to 99)
+         */
+        function setAbacusNumber(mode, num) {
+            const clamped = Math.max(0, Math.min(99, num));
+            const tens = Math.floor(clamped / 10);
+            const ones = clamped % 10;
+
+            abacusStates[mode] = {
+                tensHeaven: tens >= 5,
+                tensEarth: tens % 5,
+                onesHeaven: ones >= 5,
+                onesEarth: ones % 5
+            };
+            renderAbacus(mode);
+        }
+
+        function resetAbacus(mode) {
+            playSound('bead');
+            setAbacusNumber(mode, 0);
+            if (mode === 'learn') {
+                updateLearnReadout();
+                checkLessonTask();
+            }
+        }
+
+        /**
+         * Renders the interactive or read-only Soroban Abacus into its mount container
+         */
+        function renderAbacus(mode) {
+            const mount = document.getElementById(`${mode}-abacus-mount`);
+            if (!mount) return;
+
+            const state = abacusStates[mode];
+            const isInteractive = (mode === 'learn');
+
+            // Build HTML structure once if not already built
+            if (!mount.dataset.initialized) {
+                mount.innerHTML = `
+                    <div class="abacus-frame p-3 sm:p-4 select-none">
+                        <!-- Top Column Labels -->
+                        <div class="grid grid-cols-2 text-center mb-2">
+                            <div class="px-2">
+                                <span class="inline-block bg-amber-100/95 text-amber-950 font-display font-bold text-xs sm:text-sm px-3 py-0.5 rounded-full shadow">
+                                    TENS ROD (10s)
+                                </span>
+                            </div>
+                            <div class="px-2">
+                                <span class="inline-block bg-sky-100/95 text-sky-950 font-display font-bold text-xs sm:text-sm px-3 py-0.5 rounded-full shadow">
+                                    ONES ROD (1s)
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Inner Wooden Well -->
+                        <div class="abacus-inner w-full relative" style="height: ${GEOM.height}px;">
+                            <!-- Vertical Rods -->
+                            <div class="abacus-rod absolute top-0 bottom-0" style="left: 25%; transform: translateX(-50%);"></div>
+                            <div class="abacus-rod absolute top-0 bottom-0" style="left: 75%; transform: translateX(-50%);"></div>
+
+                            <!-- Horizontal Reckoning Beam -->
+                            <div class="reckoning-beam absolute left-0 right-0 flex items-center justify-around" style="top: ${GEOM.beamTop}px;">
+                                <div class="w-2.5 h-2.5 rounded-full bg-amber-200/80 shadow-inner"></div>
+                                <span class="text-[10px] font-extrabold tracking-widest text-amber-200/90 uppercase">Count Bar</span>
+                                <div class="w-2.5 h-2.5 rounded-full bg-amber-200/80 shadow-inner"></div>
+                            </div>
+
+                            <!-- Beads Layer -->
+                            <div id="${mode}-beads-layer" class="absolute inset-0"></div>
+                        </div>
+
+                        <!-- Bottom Place-Value Readout Strip (Visible in Learn mode) -->
+                        <div id="${mode}-rod-values" class="grid grid-cols-2 text-center mt-2.5 ${isInteractive ? '' : 'hidden'}">
+                            <div class="text-amber-100 font-display font-bold text-sm sm:text-base">
+                                Tens: <span id="${mode}-tens-val" class="text-yellow-300 text-lg">0</span>
+                            </div>
+                            <div class="text-amber-100 font-display font-bold text-sm sm:text-base">
+                                Ones: <span id="${mode}-ones-val" class="text-yellow-300 text-lg">0</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                mount.dataset.initialized = 'true';
+            }
+
+            const layer = document.getElementById(`${mode}-beads-layer`);
+            let beadsHTML = '';
+
+            // Helper to render one rod ('tens' at 25% X, 'ones' at 75% X)
+            const rods = [
+                { key: 'tens', xPercent: '25%', heaven: state.tensHeaven, earth: state.tensEarth, hVal: 50, eVal: 10 },
+                { key: 'ones', xPercent: '75%', heaven: state.onesHeaven, earth: state.onesEarth, hVal: 5,  eVal: 1 }
+            ];
+
+            rods.forEach(rod => {
+                // 1. Heaven Bead (Top, worth 5 or 50)
+                const hTop = rod.heaven ? GEOM.heavenActiveTop : GEOM.heavenInactiveTop;
+                const hActiveClass = rod.heaven ? 'bead-active' : '';
+                const hClick = isInteractive ? `onclick="toggleHeavenBead('${rod.key}')"` : '';
+                const hTitle = isInteractive ? `Heaven Bead (Worth ${rod.hVal})` : '';
+
+                beadsHTML += `
+                    <div 
+                        id="${mode}-${rod.key}-heaven"
+                        ${hClick}
+                        title="${hTitle}"
+                        class="bead bead-heaven ${isInteractive ? 'bead-interactive' : ''} ${hActiveClass}"
+                        style="left: ${rod.xPercent}; top: ${hTop}px;">
+                        ${isInteractive ? rod.hVal : ''}
+                    </div>
+                `;
+
+                // 2. Four Earth Beads (Bottom, each worth 1 or 10)
+                for (let i = 0; i < 4; i++) {
+                    const isUp = i < rod.earth;
+                    const eTop = isUp
+                        ? GEOM.earthActiveStart + (i * GEOM.earthSpacing)
+                        : GEOM.earthInactiveStart + (i * GEOM.earthSpacing);
+                    const eActiveClass = isUp ? 'bead-active' : '';
+                    const eClick = isInteractive ? `onclick="toggleEarthBead('${rod.key}', ${i})"` : '';
+
+                    beadsHTML += `
+                        <div 
+                            id="${mode}-${rod.key}-earth-${i}"
+                            ${eClick}
+                            class="bead bead-earth ${isInteractive ? 'bead-interactive' : ''} ${eActiveClass}"
+                            style="left: ${rod.xPercent}; top: ${eTop}px;">
+                            ${isInteractive ? rod.eVal : ''}
+                        </div>
+                    `;
+                }
+            });
+
+            layer.innerHTML = beadsHTML;
+
+            // Update rod value footers in Learn mode
+            if (isInteractive) {
+                const tensDigit = (state.tensHeaven ? 5 : 0) + state.tensEarth;
+                const onesDigit = (state.onesHeaven ? 5 : 0) + state.onesEarth;
+                document.getElementById(`${mode}-tens-val`).textContent = `${tensDigit} (${tensDigit * 10})`;
+                document.getElementById(`${mode}-ones-val`).textContent = `${onesDigit}`;
+                applyTutorialHighlights();
+            }
+        }
+
+        /**
+         * Interactive Bead Movement Handlers (for Learn Mode)
+         */
+        function toggleHeavenBead(rodKey) {
+            playSound('bead');
+            if (rodKey === 'tens') {
+                abacusStates.learn.tensHeaven = !abacusStates.learn.tensHeaven;
+            } else {
+                abacusStates.learn.onesHeaven = !abacusStates.learn.onesHeaven;
+            }
+            renderAbacus('learn');
+            updateLearnReadout();
+            checkLessonTask();
+        }
+
+        function toggleEarthBead(rodKey, beadIndex) {
+            playSound('bead');
+            const prop = rodKey === 'tens' ? 'tensEarth' : 'onesEarth';
+            const currentCount = abacusStates.learn[prop];
+
+            // Standard Soroban physical behavior:
+            // If clicking an inactive bead (beadIndex >= currentCount), push it and all beads above it UP
+            // If clicking an active bead (beadIndex < currentCount), push it and all beads below it DOWN
+            if (beadIndex >= currentCount) {
+                abacusStates.learn[prop] = beadIndex + 1;
+            } else {
+                abacusStates.learn[prop] = beadIndex;
+            }
+            renderAbacus('learn');
+            updateLearnReadout();
+            checkLessonTask();
+        }
+
+        function updateLearnReadout() {
+            const state = abacusStates.learn;
+            const tens = (state.tensHeaven ? 5 : 0) + state.tensEarth;
+            const ones = (state.onesHeaven ? 5 : 0) + state.onesEarth;
+            const total = tens * 10 + ones;
+
+            document.getElementById('learn-total-display').textContent = total;
+            document.getElementById('learn-breakdown-display').textContent = `(${tens * 10} + ${ones})`;
+        }
+
+        /**
+         * =========================================================
+         * PHASE 1: GUIDED INTERACTIVE LESSONS (6 STEPS)
+         * =========================================================
+         */
+        const LESSONS = [
+            {
+                title: "Meet the Magic Count Bar!",
+                mascot: "🦉",
+                body: "Welcome! This wooden tool is a <b>Soroban Abacus</b>. Beads only count when they touch the dark middle <b>Count Bar</b>! Right now, no beads are touching the bar, so the value is <b>0</b>.",
+                taskText: "Tap the top yellow bead on the right (Ones) rod to push it UP to the Count Bar and make 1!",
+                highlightId: "learn-ones-earth-0",
+                check: (s) => getAbacusValue(s) === 1
+            },
+            {
+                title: "Yellow Earth Beads = 1 Each",
+                mascot: "🐤",
+                body: "Awesome! Each yellow bead on the right rod (<b>Ones Rod</b>) is worth <b>1</b>. When you slide 3 yellow beads up to touch the middle bar, you get 1 + 1 + 1 = <b>3</b>!",
+                taskText: "Slide 3 yellow beads UP on the right (Ones) rod to make the number 3!",
+                highlightId: "learn-ones-earth-2",
+                check: (s) => getAbacusValue(s) === 3
+            },
+            {
+                title: "The Red Heaven Bead = 5!",
+                mascot: "🦊",
+                body: "Look above the Count Bar! That special red bead on the right rod is a <b>Heaven Bead</b>. Just ONE red bead is worth <b>5</b> all by itself! Slide it DOWN to touch the bar.",
+                taskText: "Clear or slide down ONLY the red Heaven bead on the right rod to make 5!",
+                highlightId: "learn-ones-heaven",
+                check: (s) => getAbacusValue(s) === 5
+            },
+            {
+                title: "Combining 5 and 1s (6 to 9)",
+                mascot: "🐼",
+                body: "When the red bead (<b>5</b>) AND yellow beads (<b>1s</b>) touch the middle bar together, we add them! For example, <b>5 + 2 = 7</b>.",
+                taskText: "Make the number 7 on the right rod (1 red bead + 2 yellow beads)!",
+                highlightId: null,
+                check: (s) => getAbacusValue(s) === 7
+            },
+            {
+                title: "The Left Rod = TENS (10s & 50)!",
+                mascot: "🦁",
+                body: "Now look at the left rod — the <b>Tens Rod</b>! Everything here is 10 times bigger:<br>• Each yellow bead = <b>10</b><br>• The red Heaven bead = <b>50</b>!",
+                taskText: "Slide 1 yellow bead UP on the left (Tens) rod to make 10!",
+                highlightId: "learn-tens-earth-0",
+                check: (s) => getAbacusValue(s) === 10
+            },
+            {
+                title: "Master Numbers up to 99!",
+                mascot: "🚀",
+                body: "You're ready! Combine the <b>Tens Rod</b> (left) and <b>Ones Rod</b> (right) to build any two-digit number up to <b>99</b>. For example, <b>64</b> is 60 (50+10) on the left and 4 on the right!",
+                taskText: "Challenge: Make the number 64 on the abacus (or click Start Quiz when ready)!",
+                highlightId: null,
+                check: (s) => getAbacusValue(s) === 64
+            }
+        ];
+
+        let currentLessonIdx = 0;
+
+        function renderLesson() {
+            const lesson = LESSONS[currentLessonIdx];
+            document.getElementById('lesson-badge').textContent = `Step ${currentLessonIdx + 1} of ${LESSONS.length}`;
+            document.getElementById('lesson-mascot').textContent = lesson.mascot;
+            document.getElementById('lesson-title').textContent = lesson.title;
+            document.getElementById('lesson-body').innerHTML = lesson.body;
+            document.getElementById('lesson-task-text').textContent = lesson.taskText;
+
+            // Render progress dots
+            const dotsEl = document.getElementById('lesson-dots');
+            dotsEl.innerHTML = LESSONS.map((_, idx) => `
+                <span class="w-2.5 h-2.5 rounded-full transition-all ${idx === currentLessonIdx ? 'bg-sky-600 scale-125' : idx < currentLessonIdx ? 'bg-emerald-400' : 'bg-slate-300'}"></span>
+            `).join('');
+
+            // Button states
+            document.getElementById('btn-lesson-prev').disabled = (currentLessonIdx === 0);
+            const nextBtn = document.getElementById('btn-lesson-next');
+            if (currentLessonIdx === LESSONS.length - 1) {
+                nextBtn.textContent = "Start 10-Question Quiz! 🎮";
+                nextBtn.className = "btn-game flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-base sm:text-lg";
+            } else {
+                nextBtn.textContent = "Next Lesson →";
+                nextBtn.className = "btn-game flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-display font-bold text-base sm:text-lg";
+            }
+
+            // Reset abacus cleanly for steps 0..4 so child practices fresh
+            setAbacusNumber('learn', 0);
+            updateLearnReadout();
+            checkLessonTask(true);
+        }
+
+        function applyTutorialHighlights() {
+            document.querySelectorAll('.tutorial-highlight').forEach(el => el.classList.remove('tutorial-highlight'));
+            const lesson = LESSONS[currentLessonIdx];
+            if (lesson && lesson.highlightId && !lesson.check(abacusStates.learn)) {
+                const target = document.getElementById(lesson.highlightId);
+                if (target) target.classList.add('tutorial-highlight');
+            }
+        }
+
+        function checkLessonTask(silent = false) {
+            const lesson = LESSONS[currentLessonIdx];
+            const statusEl = document.getElementById('lesson-task-status');
+            const taskBox = document.getElementById('lesson-task-box');
+            const passed = lesson.check(abacusStates.learn);
+
+            if (passed) {
+                statusEl.textContent = "✨ Great Job! Done!";
+                statusEl.className = "text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500 text-white";
+                taskBox.className = "bg-emerald-50 rounded-2xl p-3.5 border-2 border-emerald-400 mb-4 transition-colors";
+                if (!silent) playSound('correct');
+            } else {
+                statusEl.textContent = "Try it on the Abacus";
+                statusEl.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900";
+                taskBox.className = "bg-amber-50 rounded-2xl p-3.5 border-2 border-amber-200 mb-4 transition-colors";
+            }
+        }
+
+        function nextLesson() {
+            playSound('tap');
+            if (currentLessonIdx < LESSONS.length - 1) {
+                currentLessonIdx++;
+                renderLesson();
+            } else {
+                switchPhase('quiz');
+            }
+        }
+
+        function prevLesson() {
+            playSound('tap');
+            if (currentLessonIdx > 0) {
+                currentLessonIdx--;
+                renderLesson();
+            }
+        }
+
+        /**
+         * =========================================================
+         * PHASE 2: 10-QUESTION ASSESSMENT QUIZ & REWARD SYSTEM
+         * =========================================================
+         */
+        const REWARD_CATALOG = [
+            { icon: "🚀", name: "Starship Explorer", desc: "Blasted off with super fast bead counting!" },
+            { icon: "🦄", name: "Rainbow Unicorn", desc: "Magical math powers unlocked!" },
+            { icon: "🦖", name: "Dino Math Whiz", desc: "Roaringly accurate abacus reading!" },
+            { icon: "🏆", name: "Golden Trophy", desc: "Champion of the Soroban Count Bar!" },
+            { icon: "🧙", name: "Number Wizard", desc: "Cast a spell of perfect place value!" },
+            { icon: "🐬", name: "Clever Dolphin", desc: "Splashed right into the right answer!" },
+            { icon: "🦸", name: "Super Counter", desc: "Saved the day with Tens and Ones!" },
+            { icon: "🐉", name: "Fire Dragon", desc: "Blazing hot abacus skills!" },
+            { icon: " astronauts", icon: "👩‍🚀", name: "Moon Walker", desc: "One giant leap for young mathematicians!" },
+            { icon: "👑", name: "Royal Crown", desc: "Crowned Master of Numbers up to 99!" }
+        ];
+
+        let quizQuestions = [];
+        let currentQuizIdx = 0;
+        let quizResults = []; // Stores { qNum, target, userAns, isCorrect, reward }
+
+        /**
+         * Generates 10 varied, pedagogically progressive numbers between 1 and 99
+         */
+        function generateTenQuestions() {
+            const pool = new Set();
+
+            // Q1-Q2: Single digit numbers (1-9) to build confidence
+            while (pool.size < 2) {
+                pool.add(Math.floor(Math.random() * 9) + 1);
+            }
+            // Q3-Q4: Clean tens or teens (10-29)
+            while (pool.size < 4) {
+                pool.add(Math.floor(Math.random() * 20) + 10);
+            }
+            // Q5-Q7: Mid-range numbers using heaven beads (30-69)
+            while (pool.size < 7) {
+                pool.add(Math.floor(Math.random() * 40) + 30);
+            }
+            // Q8-Q10: Upper range numbers up to 99 (70-99)
+            while (pool.size < 10) {
+                pool.add(Math.floor(Math.random() * 30) + 70);
+            }
+
+            return Array.from(pool);
+        }
+
+        function startNewQuiz() {
+            quizQuestions = generateTenQuestions();
+            currentQuizIdx = 0;
+            quizResults = [];
+            loadQuizQuestion();
+        }
+
+        function loadQuizQuestion() {
+            const targetNumber = quizQuestions[currentQuizIdx];
+            setAbacusNumber('quiz', targetNumber);
+
+            // Update progress UI
+            document.getElementById('quiz-progress-text').textContent = `Question ${currentQuizIdx + 1} of 10`;
+            document.getElementById('quiz-progress-bar').style.width = `${((currentQuizIdx + 1) / 10) * 100}%`;
+
+            const earnedCount = quizResults.filter(r => r.isCorrect).length;
+            document.getElementById('quiz-score-pill').textContent = `⭐ Rewards: ${earnedCount}`;
+
+            // Reset input & controls
+            const inputEl = document.getElementById('quiz-answer-input');
+            inputEl.value = '';
+            inputEl.className = "w-36 h-20 text-center font-display text-5xl font-bold text-indigo-700 bg-indigo-50/70 border-4 border-indigo-300 rounded-3xl focus:outline-none shadow-inner";
+
+            document.getElementById('quiz-keypad').classList.remove('hidden');
+            document.getElementById('quiz-action-buttons').classList.remove('hidden');
+            document.getElementById('quiz-feedback-panel').classList.add('hidden');
+        }
+
+        function appendDigit(digit) {
+            playSound('tap');
+            const inputEl = document.getElementById('quiz-answer-input');
+            if (inputEl.value.length >= 2) {
+                inputEl.value = String(digit);
+            } else {
+                // Avoid leading zero like "05"
+                if (inputEl.value === '0') {
+                    inputEl.value = String(digit);
+                } else {
+                    inputEl.value += String(digit);
+                }
+            }
+        }
+
+        function clearDigit() {
+            playSound('tap');
+            const inputEl = document.getElementById('quiz-answer-input');
+            inputEl.value = inputEl.value.slice(0, -1);
+        }
+
+        /**
+         * Builds a clear, child-friendly explanation of how the abacus beads form `num`
+         */
+        function buildBeadExplanation(num) {
+            const tens = Math.floor(num / 10);
+            const ones = num % 10;
+
+            const tensHeaven = tens >= 5;
+            const tensEarth = tens % 5;
+            const onesHeaven = ones >= 5;
+            const onesEarth = ones % 5;
+
+            let tensParts = [];
+            if (tensHeaven) tensParts.push("1 red bead (<b>50</b>)");
+            if (tensEarth > 0) tensParts.push(`${tensEarth} yellow bead${tensEarth > 1 ? 's' : ''} (<b>${tensEarth * 10}</b>)`);
+            const tensText = tensParts.length > 0
+                ? `${tensParts.join(' + ')} = <b>${tens * 10}</b>`
+                : `No beads touching bar = <b>0</b>`;
+
+            let onesParts = [];
+            if (onesHeaven) onesParts.push("1 red bead (<b>5</b>)");
+            if (onesEarth > 0) onesParts.push(`${onesEarth} yellow bead${onesEarth > 1 ? 's' : ''} (<b>${onesEarth}</b>)`);
+            const onesText = onesParts.length > 0
+                ? `${onesParts.join(' + ')} = <b>${ones}</b>`
+                : `No beads touching bar = <b>0</b>`;
+
+            return `
+                <div class="space-y-1 text-slate-700">
+                    <div>👈 <b>Left (Tens Rod):</b> ${tensText}</div>
+                    <div>👉 <b>Right (Ones Rod):</b> ${onesText}</div>
+                    <div class="pt-1 border-t border-slate-200 text-indigo-800 font-bold">
+                        🧮 Total: ${tens * 10} + ${ones} = <span class="text-lg underline">${num}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function submitQuizAnswer() {
+            const inputEl = document.getElementById('quiz-answer-input');
+            if (inputEl.value === '') {
+                inputEl.classList.add('animate-shake');
+                setTimeout(() => inputEl.classList.remove('animate-shake'), 450);
+                return;
+            }
+
+            const userAns = parseInt(inputEl.value, 10);
+            const target = quizQuestions[currentQuizIdx];
+            const isCorrect = (userAns === target);
+            const reward = REWARD_CATALOG[currentQuizIdx];
+
+            // Record result
+            quizResults.push({
+                qNum: currentQuizIdx + 1,
+                target,
+                userAns,
+                isCorrect,
+                reward
+            });
+
+            // Hide keypad, show feedback & explanation
+            document.getElementById('quiz-keypad').classList.add('hidden');
+            document.getElementById('quiz-action-buttons').classList.add('hidden');
+
+            const panel = document.getElementById('quiz-feedback-panel');
+            const emojiEl = document.getElementById('feedback-emoji');
+            const headingEl = document.getElementById('feedback-heading');
+            const rewardLineEl = document.getElementById('feedback-reward-line');
+            const explEl = document.getElementById('feedback-explanation');
+            const nextBtn = document.getElementById('btn-next-question');
+
+            panel.classList.remove('hidden');
+            explEl.innerHTML = buildBeadExplanation(target);
+
+            if (isCorrect) {
+                playSound('correct');
+                inputEl.className = "w-36 h-20 text-center font-display text-5xl font-bold text-emerald-700 bg-emerald-50 border-4 border-emerald-400 rounded-3xl shadow-inner";
+                panel.className = "mt-2 rounded-2xl p-4 border-2 bg-emerald-50 border-emerald-400 animate-pop";
+                emojiEl.textContent = reward.icon;
+                headingEl.textContent = `Correct! It's ${target}!`;
+                headingEl.className = "font-display text-xl font-bold text-emerald-900";
+                rewardLineEl.textContent = `🎁 Reward Unlocked: ${reward.name}!`;
+                rewardLineEl.className = "text-xs font-extrabold uppercase tracking-wide text-emerald-700";
+
+                // Update score pill immediately
+                const earnedCount = quizResults.filter(r => r.isCorrect).length;
+                document.getElementById('quiz-score-pill').textContent = `⭐ Rewards: ${earnedCount}`;
+
+                // Mini confetti burst
+                if (typeof confetti === 'function') {
+                    confetti({ particleCount: 45, spread: 60, origin: { y: 0.7 } });
+                }
+            } else {
+                playSound('wrong');
+                inputEl.className = "w-36 h-20 text-center font-display text-5xl font-bold text-rose-700 bg-rose-50 border-4 border-rose-400 rounded-3xl shadow-inner animate-shake";
+                panel.className = "mt-2 rounded-2xl p-4 border-2 bg-rose-50 border-rose-300 animate-pop";
+                emojiEl.textContent = "🧐";
+                headingEl.textContent = `Not quite! You entered ${userAns}.`;
+                headingEl.className = "font-display text-xl font-bold text-rose-900";
+                rewardLineEl.textContent = `Let's check the beads together:`;
+                rewardLineEl.className = "text-xs font-extrabold uppercase tracking-wide text-rose-700";
+            }
+
+            nextBtn.textContent = (currentQuizIdx === 9) ? "See My Final Report & Rewards! 🏆" : "Next Question →";
+        }
+
+        function nextQuizQuestion() {
+            playSound('tap');
+            if (currentQuizIdx < 9) {
+                currentQuizIdx++;
+                loadQuizQuestion();
+            } else {
+                showFinalReport();
+            }
+        }
+
+        /**
+         * =========================================================
+         * PHASE 3: FINAL RESULT REPORT & CLICKABLE REWARDS
+         * =========================================================
+         */
+        function showFinalReport() {
+            switchPhase('report');
+
+            const correctCount = quizResults.filter(r => r.isCorrect).length;
+            document.getElementById('report-score').textContent = correctCount;
+            document.getElementById('report-reward-count').textContent = correctCount;
+
+            // Customize trophy & message based on score
+            const trophyEl = document.getElementById('report-trophy');
+            const subEl = document.getElementById('report-subtitle');
+            if (correctCount === 10) {
+                trophyEl.textContent = "👑";
+                subEl.textContent = "PERFECT 10/10! You are an Abacus Grandmaster!";
+                if (typeof confetti === 'function') confetti({ particleCount: 120, spread: 90, origin: { y: 0.6 } });
+            } else if (correctCount >= 7) {
+                trophyEl.textContent = "🏆";
+                subEl.textContent = "Superstar performance! Tap your rewards below to celebrate!";
+                if (typeof confetti === 'function') confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+            } else {
+                trophyEl.textContent = "🌟";
+                subEl.textContent = "Great effort! Click your unlocked rewards and review any tricky beads!";
+            }
+
+            // Build Clickable Rewards Grid (10 badges)
+            const gridEl = document.getElementById('rewards-grid');
+            gridEl.innerHTML = quizResults.map((res, idx) => {
+                if (res.isCorrect) {
+                    return `
+                        <button 
+                            onclick="inspectReward(${idx})"
+                            class="btn-game bg-white hover:bg-amber-100 border-2 border-amber-400 rounded-2xl p-3 flex flex-col items-center justify-center text-center shadow-sm cursor-pointer">
+                            <span class="text-3xl sm:text-4xl mb-1">${res.reward.icon}</span>
+                            <span class="font-display font-bold text-xs text-slate-800 leading-tight">${res.reward.name}</span>
+                            <span class="mt-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Q${res.qNum}: ${res.target}</span>
+                        </button>
+                    `;
+                } else {
+                    return `
+                        <button 
+                            onclick="inspectReward(${idx})"
+                            class="bg-slate-100/80 hover:bg-slate-200/80 border-2 border-dashed border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center text-center opacity-75 cursor-pointer transition">
+                            <span class="text-3xl sm:text-4xl mb-1 grayscale">🔒</span>
+                            <span class="font-display font-bold text-xs text-slate-500 leading-tight">Locked Badge</span>
+                            <span class="mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Q${res.qNum}: Missed</span>
+                        </button>
+                    `;
+                }
+            }).join('');
+
+            // Automatically inspect the first earned reward if any
+            const firstEarnedIdx = quizResults.findIndex(r => r.isCorrect);
+            if (firstEarnedIdx !== -1) {
+                inspectReward(firstEarnedIdx, true);
+            } else {
+                document.getElementById('inspector-icon').textContent = "💪";
+                document.getElementById('inspector-title').textContent = "Keep Practicing!";
+                document.getElementById('inspector-desc').textContent = "Visit the Learn section to practice with the beads, then try the quiz again to unlock all 10 rewards!";
+            }
+
+            // Build Question-by-Question History List
+            const listEl = document.getElementById('report-history-list');
+            listEl.innerHTML = quizResults.map(res => `
+                <div class="flex items-center justify-between p-3 rounded-2xl border ${res.isCorrect ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'}">
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-full flex items-center justify-center font-display font-bold text-xs text-white ${res.isCorrect ? 'bg-emerald-500' : 'bg-rose-500'}">
+                            ${res.qNum}
+                        </span>
+                        <div>
+                            <div class="font-display font-bold text-sm text-slate-800">
+                                Abacus Number: <span class="text-indigo-700">${res.target}</span>
+                            </div>
+                            <div class="text-xs font-semibold text-slate-600">
+                                Your Answer: <b>${res.userAns}</b> ${res.isCorrect ? `• Earned ${res.reward.icon} ${res.reward.name}` : `• Correct was ${res.target}`}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="text-lg">${res.isCorrect ? '✅' : '❌'}</span>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * Interactive Click Handler for Rewards on the Final Report
+         */
+        function inspectReward(resultIdx, silent = false) {
+            const res = quizResults[resultIdx];
+            if (!res) return;
+
+            const iconEl = document.getElementById('inspector-icon');
+            const titleEl = document.getElementById('inspector-title');
+            const descEl = document.getElementById('inspector-desc');
+            const boxEl = document.getElementById('reward-inspector');
+
+            boxEl.classList.remove('animate-pop');
+            void boxEl.offsetWidth; // trigger reflow
+            boxEl.classList.add('animate-pop');
+
+            if (res.isCorrect) {
+                if (!silent) {
+                    playSound('reward');
+                    if (typeof confetti === 'function') {
+                        confetti({ particleCount: 35, spread: 50, origin: { y: 0.75 } });
+                    }
+                }
+                iconEl.textContent = res.reward.icon;
+                titleEl.textContent = `${res.reward.name} (Unlocked on Question ${res.qNum}!)`;
+                titleEl.className = "font-display font-bold text-lg text-amber-900";
+                descEl.innerHTML = `${res.reward.desc} You correctly read <b>${res.target}</b> on the abacus!`;
+            } else {
+                if (!silent) playSound('tap');
+                iconEl.textContent = "🔍";
+                titleEl.textContent = `Question ${res.qNum} Review — Target Number was ${res.target}`;
+                titleEl.className = "font-display font-bold text-lg text-rose-800";
+                descEl.innerHTML = `You answered <b>${res.userAns}</b>, while the beads showed <b>${res.target}</b> (${Math.floor(res.target/10)*10} + ${res.target%10}). Play again to unlock the <b>${res.reward.name}</b> badge!`;
+            }
+        }
+
+        /**
+         * =========================================================
+         * NAVIGATION & KEYBOARD SUPPORT
+         * =========================================================
+         */
+        function switchPhase(phaseName) {
+            playSound('tap');
+            document.getElementById('phase-learn').classList.add('hidden');
+            document.getElementById('phase-quiz').classList.add('hidden');
+            document.getElementById('phase-report').classList.add('hidden');
+
+            document.getElementById(`phase-${phaseName}`).classList.remove('hidden');
+
+            // Highlight active nav pill
+            const btnLearn = document.getElementById('btn-nav-learn');
+            const btnQuiz = document.getElementById('btn-nav-quiz');
+            btnLearn.classList.toggle('ring-4', phaseName === 'learn');
+            btnLearn.classList.toggle('ring-sky-300', phaseName === 'learn');
+            btnQuiz.classList.toggle('ring-4', phaseName === 'quiz');
+            btnQuiz.classList.toggle('ring-emerald-300', phaseName === 'quiz');
+
+            if (phaseName === 'learn') {
+                renderAbacus('learn');
+                renderLesson();
+            } else if (phaseName === 'quiz') {
+                startNewQuiz();
+            }
+        }
+
+        // Physical Keyboard Support during Quiz Mode (Digits 0-9, Backspace, Enter)
+        document.addEventListener('keydown', (e) => {
+            const quizVisible = !document.getElementById('phase-quiz').classList.contains('hidden');
+            if (!quizVisible) return;
+
+            const feedbackVisible = !document.getElementById('quiz-feedback-panel').classList.contains('hidden');
+
+            if (e.key >= '0' && e.key <= '9' && !feedbackVisible) {
+                appendDigit(parseInt(e.key, 10));
+            } else if (e.key === 'Backspace' && !feedbackVisible) {
+                clearDigit();
+            } else if (e.key === 'Enter') {
+                if (feedbackVisible) {
+                    nextQuizQuestion();
+                } else {
+                    submitQuizAnswer();
+                }
+            }
+        });
+
+        // Initialize Game on Load
+        window.onload = function () {
+            renderAbacus('learn');
+            renderLesson();
+        };
+    </script>
+</body>
+</html>
